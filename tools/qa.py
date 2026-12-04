@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 CANVAS = (1280, 720)  # 默认 16:9；main() 会按 STATE.slide 比例覆盖
 SOFFICE = shutil.which("soffice") or shutil.which("libreoffice")
@@ -94,6 +94,13 @@ def contain(img, canvas=CANVAS):
     out = Image.new("RGB", canvas, fill)
     out.paste(resized, ((cw - size[0]) // 2, (ch - size[1]) // 2))
     return out
+
+
+def blur_mean(a, b, radius=4):
+    """模糊后的平均色差：剔除字形级高频噪声，只看版式/色块/位置是否对齐。"""
+    ia = Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))
+    ib = Image.fromarray(b.astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))
+    return round(float(np.abs(np.asarray(ia, dtype=np.int16) - np.asarray(ib, dtype=np.int16)).mean()), 2)
 
 
 def grid_stats(a, b, n=3):
@@ -205,6 +212,8 @@ def main():
     ap.add_argument("--pass-pct", type=float, default=12.0)
     ap.add_argument("--pass-recall", type=float, default=95.0)
     ap.add_argument("--pass-precision", type=float, default=90.0)
+    ap.add_argument("--pass-blur", type=float, default=4.0,
+                    help="结构指标：模糊后平均色差阈值（密排页用它判断版式是否对齐）")
     args = ap.parse_args()
 
     workdir = Path(args.workdir).resolve()
@@ -242,6 +251,10 @@ def main():
     b = np.asarray(ren_c, dtype=np.int16)
     diff = np.abs(a - b)
     mean_abs = float(diff.mean())
+    mean_blur = blur_mean(a, b)
+    blur_cells = grid_stats(
+        np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(4)), dtype=np.int16),
+        np.asarray(Image.fromarray(b.astype(np.uint8)).filter(ImageFilter.GaussianBlur(4)), dtype=np.int16))
     pct_over = float((diff.max(axis=2) > args.threshold).mean() * 100)
     cells = grid_stats(a, b)
     worst = sorted(
@@ -260,16 +273,24 @@ def main():
     passed = (mean_abs <= args.pass_mean and pct_over <= args.pass_pct
               and ink["recall"] >= args.pass_recall
               and ink["precision"] >= args.pass_precision)
+    structural_ok = (mean_blur <= args.pass_blur and ink["recall"] >= args.pass_recall)
 
     result = {
         "page": args.page,
         "score": score,
         "mean_abs": round(mean_abs, 2),
+        "mean_blur": mean_blur,
         "pct_over_threshold": round(pct_over, 2),
         "threshold": args.threshold,
         "passed": passed,
+        "structural_ok": structural_ok,
         "grid_mae": cells,
+        "grid_mae_blur": blur_cells,
         "worst_cells": worst,
+        "worst_blur_cells": sorted(
+            ({"cell": f"r{r + 1}c{c + 1}", "mae": blur_cells[r][c],
+              "box": [round(c / 3, 3), round(r / 3, 3), round((c + 1) / 3, 3), round((r + 1) / 3, 3)]}
+             for r in range(3) for c in range(3)), key=lambda d: -d["mae"])[:3],
         "source_colors": src_colors,
         "rebuild_colors": ren_colors,
         "color_gaps": gaps,
@@ -289,15 +310,20 @@ def main():
     if result["rounds"] > 3:
         print(f"!! BUDGET_EXCEEDED page {args.page} rounds={result['rounds']} (>3)")
 
-    print(f"P{args.page:03d} rounds={result['rounds']} score={score} mean={mean_abs:.2f} pct>{args.threshold}={pct_over:.2f}% "
+    print(f"P{args.page:03d} rounds={result['rounds']} score={score} mean={mean_abs:.2f} "
+          f"mean_blur={mean_blur:.2f} pct>{args.threshold}={pct_over:.2f}% "
           f"ink_recall={ink['recall']}% ink_precision={ink['precision']}% "
-          f"pass={'yes' if passed else 'NO'} shapes={result['ppt_shape_count']}")
+          f"pass={'yes' if passed else 'NO'} structural={'yes' if structural_ok else 'NO'} "
+          f"shapes={result['ppt_shape_count']}")
     print("grid mae (3x3):")
     for row in cells:
         print("  " + " ".join(f"{v:5.1f}" for v in row))
     if worst:
         w = worst[0]
         print(f"worst cell {w['cell']} mae={w['mae']} box={w['box']}")
+    print("blur mae (3x3, 结构误差):")
+    for row in blur_cells:
+        print("  " + " ".join(f"{v:5.1f}" for v in row))
     for g in gaps[:3]:
         print(f"color gap {g['src']} {g['pct']}% nearest={g['nearest_dist']}")
     if not gaps:

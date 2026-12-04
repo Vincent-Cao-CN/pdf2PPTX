@@ -4,7 +4,7 @@
 
 ```
 【技能】pdf-to-editable-pptx
-【源文件】/path/to/模板.pdf
+【源文件】/Users/vccv_studio/Documents/Learning/Office/PPT Template/高级感逻辑图表PPT模板：流程图+时间轴+架构图.pdf
 【输出】同目录同名 .pptx
 【页码】全部
 【批量】2
@@ -57,7 +57,7 @@
 【技能】pdf-to-editable-pptx
 【源文件】/path/新模板.pdf
 【输出】/path/新模板_可编辑.pptx
-【工作区】/tmp/pdf2pptx_work/新模板
+【工作区】/Users/vccv_studio/Downloads/temporary_test/pdf2pptx_work/新模板
 【批量】1
 ```
 

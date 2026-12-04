@@ -176,7 +176,12 @@ def main():
     }
     (workdir / "STATE.json").write_text(json.dumps(state, ensure_ascii=False, indent=1))
 
+    first_hi = Image.open(workdir / pages[0]["hires"])
+    eff_dpi = round(first_hi.width / 13.333)
     print(json.dumps({
+        "hires_size": list(first_hi.size),
+        "hires_effective_dpi": eff_dpi,
+        "hires_pt_per_px": round(72.0 / eff_dpi, 4),
         "workdir": str(workdir),
         "pdf_pages": len(reader.pages),
         "slide_objects": len(pages),

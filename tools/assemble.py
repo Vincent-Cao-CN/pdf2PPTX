@@ -2,6 +2,7 @@
 """合并所有页面模块为最终 PPTX，并做基本校验。"""
 
 import argparse
+import re
 import importlib.util
 import json
 import sys
@@ -31,7 +32,9 @@ def main():
     if args.strict and todo:
         raise SystemExit(f"还有未完成/阻塞的页：{todo}")
 
-    modules = sorted((workdir / "pages").glob("p[0-9][0-9][0-9].py"))
+    modules = sorted(list((workdir / "pages").glob("p[0-9][0-9][0-9].py")) +
+                     list((workdir / "pages").glob("s[0-9][0-9][0-9].py")),
+                     key=lambda x: (-1 if x.stem[0] == "p" else 1, x.stem))
     if not modules:
         raise SystemExit("pages/ 下没有 pNNN.py")
 
@@ -93,10 +96,14 @@ def normalize_fonts(pptx_path, font=CJK_FONT):
 def qa_summary(workdir):
     """汇总 qa/*.json，列出未达标页。"""
     rows = []
-    for f in sorted((workdir / "qa").glob("p*.json")):
+    for f in sorted((workdir / "qa").glob("*.json")):
+        if not re.fullmatch(r"[ps]\d{3}\.json", f.name):
+            continue
         try:
             d = json.loads(f.read_text())
         except Exception:
+            continue
+        if not isinstance(d, dict):
             continue
         rows.append({"page": d.get("page"), "score": d.get("score"),
                      "mean": d.get("mean_abs"), "recall": d.get("ink", {}).get("recall"),
