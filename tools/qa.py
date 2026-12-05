@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from pptx import Presentation
 
 CANVAS = (1280, 720)  # 默认 16:9；main() 会按 STATE.slide 比例覆盖
 SOFFICE = shutil.which("soffice") or shutil.which("libreoffice")
@@ -264,6 +265,8 @@ def main():
         r, c = int(w["cell"][1]) - 1, int(w["cell"][3]) - 1
         w["box"] = [round(c / 3, 3), round(r / 3, 3), round((c + 1) / 3, 3), round((r + 1) / 3, 3)]
 
+    oob_names = out_of_bounds(Presentation(str(pptx)).slides[0])
+    ratio = ink_ratio(a, b, bg_from(a))
     src_colors = top_colors(src_c)
     ren_colors = top_colors(ren_c)
     gaps = color_gaps(src_colors, ren_colors)
@@ -296,6 +299,8 @@ def main():
         "color_gaps": gaps,
         "ink": ink,
         "ppt_shape_count": len(pptx_slide_shapes(pptx)),
+        "out_of_bounds": oob_names,
+        "ink_ratio": ratio,
     }
     qa_path = workdir / "qa" / f"p{args.page:03d}.json"
     prev_rounds = 0
@@ -313,6 +318,7 @@ def main():
     print(f"P{args.page:03d} rounds={result['rounds']} score={score} mean={mean_abs:.2f} "
           f"mean_blur={mean_blur:.2f} pct>{args.threshold}={pct_over:.2f}% "
           f"ink_recall={ink['recall']}% ink_precision={ink['precision']}% "
+          f"ink_ratio={ratio} oob={len(oob_names)} "
           f"pass={'yes' if passed else 'NO'} structural={'yes' if structural_ok else 'NO'} "
           f"shapes={result['ppt_shape_count']}")
     print("grid mae (3x3):")
@@ -340,6 +346,32 @@ def main():
         side_by_side(cs, cr, out)
         print(f"crop {out} {Image.open(out).size[0]}x{Image.open(out).size[1]} "
               f"{out.stat().st_size // 1024}KB")
+
+
+def out_of_bounds(slide, tol=0.002):
+    """统计越界形状：允许 0.2% 的容差（渲染取整）。"""
+    W, H = slide.part.package.presentation_part.presentation.slide_width, \
+        slide.part.package.presentation_part.presentation.slide_height
+    bad = []
+    for sh in slide.shapes:
+        try:
+            l, t, w, h = sh.left, sh.top, sh.width, sh.height
+        except Exception:
+            continue
+        if l is None:
+            continue
+        if l < -tol * W or t < -tol * H or l + w > W * (1 + tol) or t + h > H * (1 + tol):
+            bad.append(sh.name)
+    return bad
+
+
+def ink_ratio(a, b, bg, tol=18):
+    """源/重建的墨量比：抓字重、字号、填充密度这类"形状对但分量不对"。"""
+    sa = (np.abs(a - bg).max(axis=2) > tol)
+    rb = (np.abs(b - bg).max(axis=2) > tol)
+    if sa.sum() == 0:
+        return None
+    return round(float(rb.sum()) / float(sa.sum()), 2)
 
 
 def pptx_slide_shapes(pptx):

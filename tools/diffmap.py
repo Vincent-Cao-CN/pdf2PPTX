@@ -37,6 +37,8 @@ def main():
     ap.add_argument("--page", type=int, required=True)
     ap.add_argument("--workdir", default=".")
     ap.add_argument("--grid", type=int, default=8)
+    ap.add_argument("--shift", action="store_true",
+                    help="逐块搜索最优平移，定位「整块错位」")
     ap.add_argument("--colors", action="store_true", help="额外输出色块中值色差异（定位大色块偏色）")
     args = ap.parse_args()
 
@@ -75,6 +77,36 @@ def main():
     print("缺失最重的块（先补这些）：")
     for r in rows[:8]:
         print(f"  {r['cell']} 缺 {r['missing_pct']:5.1f}%  多 {r['extra_pct']:5.1f}%  box={r['box']}")
+
+    if args.shift:
+        print("整块错位（「内容需移动」= 把重建内容按该位移改位置）：")
+        found = 0
+        for gy in range(g):
+            for gx in range(g):
+                y0, y1 = gy * h // g, (gy + 1) * h // g
+                x0, x1 = gx * w // g, (gx + 1) * w // g
+                pa = np.asarray(src, dtype=np.int16)[y0:y1, x0:x1]
+                base = None
+                best = None
+                for dy in range(-6, 7, 2):
+                    for dx in range(-6, 7, 2):
+                        yy0, yy1 = max(0, y0 + dy), min(h, y1 + dy)
+                        xx0, xx1 = max(0, x0 + dx), min(w, x1 + dx)
+                        pb = np.asarray(ren, dtype=np.int16)[yy0:yy1, xx0:xx1]
+                        pa2 = pa[:yy1 - yy0, :xx1 - xx0]
+                        if pb.shape != pa2.shape or pb.size == 0:
+                            continue
+                        mae = float(np.abs(pa2 - pb).mean())
+                        if base is None and dx == 0 and dy == 0:
+                            base = mae
+                        if best is None or mae < best[0]:
+                            best = (mae, dx, dy)
+                if base and best and best[0] < base * 0.85 and max(abs(best[1]), abs(best[2])) >= 3:
+                    found += 1
+                    print(f"  r{gy+1}c{gx+1} box=[{round(x0/w,3)},{round(y0/h,3)},"
+                          f"{round(x1/w,3)},{round(y1/h,3)}] 内容需移动 dx={-best[1]} dy={-best[2]}px "
+                          f"(mae {base:.1f}→{best[0]:.1f})")
+        print(f"  合计 {found} 块")
 
     if args.colors:
         print("偏色最重的块（中值色差，定位大色块偏色）：")
