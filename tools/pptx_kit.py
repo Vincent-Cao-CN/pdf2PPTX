@@ -35,6 +35,10 @@ SHAPES = {
     "cyl": MSO_SHAPE.CAN,
     "star": MSO_SHAPE.STAR_5_POINT,
     "plus": MSO_SHAPE.MATH_PLUS,
+    "blockarc": MSO_SHAPE.BLOCK_ARC,
+    "donut": MSO_SHAPE.DONUT,
+    "arc": MSO_SHAPE.ARC,
+    "pie": MSO_SHAPE.PIE,
 }
 
 
@@ -95,7 +99,7 @@ def text(prs, slide, box, content, size=18, bold=False, color="#000000",
 
 
 def shape(prs, slide, box, kind="rect", fill=None, line=None, line_w=1.0,
-          radius=None, rot=0, dash=None, alpha=None):
+          radius=None, rot=0, dash=None, alpha=None, adjust=None):
     x, y, w, h = _box(prs, box)
     sp = slide.shapes.add_shape(SHAPES[kind], x, y, w, h)
     sp.shadow.inherit = False
@@ -113,6 +117,12 @@ def shape(prs, slide, box, kind="rect", fill=None, line=None, line_w=1.0,
         sp.line.fill.background()
     if radius is not None and kind == "round":
         sp.adjustments[0] = float(radius)
+    if adjust:
+        for i, v in enumerate(adjust):
+            try:
+                sp.adjustments[i] = float(v)
+            except Exception:
+                pass
     if rot:
         sp.rotation = float(rot)
     if dash:
