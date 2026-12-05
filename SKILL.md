@@ -123,6 +123,25 @@ python3 tools/edgescan.py --workdir W --page 27 --color "#F0F7EE" --seed 1000,30
 2. **编号徽标锚在它所属的容器边**（不是页面顶部/标题），用「圆心 + 直径」表达，不要用「左上角 + 边长」
 3. **容器内的数字用 `anchor="middle"` 占满容器**，不要用 top 锚 + 手工减 9px（行盒有 descender，会视觉偏低）
 
+## 0.4b 图片输入（2026-12 增补）
+
+同一套下游流程可以直接吃图片：一张图 = 一页幻灯片。
+
+```bash
+python3 tools/init_from_images.py --dir ./shots --workdir W --output out.pptx
+python3 tools/init_from_images.py --images a.png,b.png --workdir W
+```
+
+它产出的 `STATE.json` 与 PDF 路线**结构完全一致**（`src` / `hires` / `module` / `slide` …），
+`hires` 直接指向同一张图，因此 `qa / diffmap / edgescan / layoutcheck / assemble`
+**不需要任何改动**——两条路线在"页面图"这一层就已经解耦。
+
+| 场景 | 可用性 | 注意 |
+|---|---|---|
+| PPT 导出的截图、网页里的幻灯片截图 | 与 PDF 路线**等价** | 图片分辨率就是信息上限 |
+| 长截图（一张图含多页） | 需先切分 | 按白带自动切分**不可靠**，切完必须出缩略图墙人工确认 |
+| 拍照/屏摄 | 能跑，但保真度明显下降 | 先做透视矫正 + 裁边；`mean_blur` 失去可比性，只报数值不作硬指标 |
+
 ## 0.5 单页验收：12 项检查（2026-12 增补）
 
 像素指标只能抓「对齐/漏画/偏色」，抓不到「形状语义、图标语义、数量、字重」。
