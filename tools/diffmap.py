@@ -37,6 +37,10 @@ def main():
     ap.add_argument("--page", type=int, required=True)
     ap.add_argument("--workdir", default=".")
     ap.add_argument("--grid", type=int, default=8)
+    ap.add_argument("--min-blob", type=int, default=25,
+                    help="连通元素最小面积（1/4 缩放后像素数）；默认 25 用于忽略文字笔画、只数图标级元素")
+    ap.add_argument("--count", action="store_true",
+                    help="逐块比较「连通元素个数」，抓少画/多画一个")
     ap.add_argument("--shift", action="store_true",
                     help="逐块搜索最优平移，定位「整块错位」")
     ap.add_argument("--colors", action="store_true", help="额外输出色块中值色差异（定位大色块偏色）")
@@ -77,6 +81,43 @@ def main():
     print("缺失最重的块（先补这些）：")
     for r in rows[:8]:
         print(f"  {r['cell']} 缺 {r['missing_pct']:5.1f}%  多 {r['extra_pct']:5.1f}%  box={r['box']}")
+
+    if args.count:
+        def blobs(m, ds=4, min_px=args.min_blob):
+            small = m[::ds, ::ds]
+            hh, ww = small.shape
+            seen = np.zeros_like(small, dtype=bool)
+            out = []
+            for yy in range(hh):
+                for xx in range(ww):
+                    if not small[yy, xx] or seen[yy, xx]:
+                        continue
+                    stack = [(yy, xx)]; seen[yy, xx] = True
+                    pts = []
+                    while stack:
+                        cy, cx = stack.pop(); pts.append((cy, cx))
+                        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            ny, nx = cy + dy, cx + dx
+                            if 0 <= ny < hh and 0 <= nx < ww and small[ny, nx] and not seen[ny, nx]:
+                                seen[ny, nx] = True; stack.append((ny, nx))
+                    if len(pts) >= min_px:
+                        cy = sum(p[0] for p in pts) / len(pts) * ds
+                        cx = sum(p[1] for p in pts) / len(pts) * ds
+                        out.append((cx, cy))
+            return out
+        bs, br = blobs(sa), blobs(rb)
+        print(f"元素计数：源 {len(bs)} 个连通元素 / 重建 {len(br)} 个")
+        cnt_s = np.zeros((g, g), int); cnt_r = np.zeros((g, g), int)
+        for cx, cy in bs:
+            cnt_s[min(g - 1, int(cy / h * g)), min(g - 1, int(cx / w * g))] += 1
+        for cx, cy in br:
+            cnt_r[min(g - 1, int(cy / h * g)), min(g - 1, int(cx / w * g))] += 1
+        diff = cnt_r - cnt_s
+        bad = [(r, c, int(diff[r, c])) for r in range(g) for c in range(g) if abs(diff[r, c]) >= 2]
+        print(f"  差异 ≥2 的块：{len(bad)}")
+        for r, c, d in bad[:10]:
+            print(f"    r{r+1}c{c+1} 源 {cnt_s[r,c]} → 重建 {cnt_r[r,c]} ({d:+d}) "
+                  f"box=[{round(c/g,3)},{round(r/g,3)},{round((c+1)/g,3)},{round((r+1)/g,3)}]")
 
     if args.shift:
         print("整块错位（「内容需移动」= 把重建内容按该位移改位置）：")
