@@ -47,6 +47,25 @@ python3 tools/init_slide_objects.py --pdf SRC.pdf --workdir W --output OUT.pptx
 | `ink_recall` / `ink_precision` | 墨迹覆盖/精确率 | `≥85%`（剔除底部水印行） |
 | `mean_blur` 的 3×3 分区 | 定位结构误差集中在哪一块 | 先修最差分区 |
 
+### 文字与模板一致性（`tools/check_text.py`）
+
+像素指标抓不到「错字 / 漏段 / 文本框溢出 / 同一元素逐页不一致」。这类问题必须单独查：
+
+```bash
+python3 tools/check_text.py --workdir W            # A+B，秒级
+python3 tools/check_text.py --workdir W --ocr      # 加 C（tesseract chi_sim，慢）
+```
+
+| 检查 | 手段 | 典型问题 |
+|---|---|---|
+| A 重复元素一致性 | 同一带内墨迹宽度，源图 vs 重建 | 页眉/页脚在不同页被画成不同尺寸 |
+| B 文字溢出 | 按字符前进量估算行宽 vs 文本框宽度 | 文字被挤到第二行（本例 s023 的「列」字掉行） |
+| C 文字覆盖率 | OCR 源图 vs 模块文本字符集 | 错字、漏段、多写 |
+
+**坑（务必记住）**：`--band` 不能包含页眉下方的通栏分隔线。本例分隔线在 y≈69，
+若 band 取 `18,70`，每一页都会量到整页宽度，得出「全部页都偏宽 20%」的假阳性——
+2026-12 就因此误判过一次，差点去改 28 个本来正确的模块。默认值已改为 `18,64`。
+
 配套工具 `tools/diffmap.py`（只输出数字，不产生大图）：
 
 ```bash
@@ -59,6 +78,21 @@ python3 tools/diffmap.py --page N --colors
 - **缺≈100% 且 多≈100%** → 元素存在但错位，按 box 对齐
 - 最底一行（r8）通常是公众号水印 → 忽略
 - `--colors` 里 Δ>10 的块 → **大色块填错**，改填色比调字号划算得多
+
+## 0.1b 引擎选择：`probe_pdf.py`（可选 PyMuPDF）
+
+```bash
+python3 tools/probe_pdf.py --pdf in.pdf --pages 15      # 自动选引擎
+python3 tools/probe_pdf.py --pdf in.pdf --pages 4-6 --json probe.json
+```
+
+| 源 PDF 类型 | 能拿到什么 | 价值 |
+|---|---|---|
+| **矢量型**（PPT 直接导出） | 每张图的 rect + 每个文字 span 的 **bbox / 字号 / 颜色 / 字体名** | **高**：可直接生成骨架代码，省掉「看图猜坐标」 |
+| **位图型**（文章/网页打印稿） | 只有图片对象的 rect 与像素尺寸，没有文字对象 | 低：与 `pypdf` 等价，仅少几处工具拼接 |
+
+未安装 PyMuPDF 时自动回退 `pypdf + pdftotext`，不会中断流程。
+需要时：`pip install pymupdf`（新版包名 `pymupdf`，`fitz` 为旧别名）。
 
 ## 0.2 成本控制（2026-12 实测，按收益排序）
 
