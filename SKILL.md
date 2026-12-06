@@ -156,6 +156,7 @@ python3 tools/init_from_images.py --images a.png,b.png --workdir W
 | 元素清单 | 人 + 点数 | 6 个画成 5 个，指标几乎不动 |
 | 分隔线位置 | `layoutcheck --rules vertical` | 分栏竖线错位 30px，色差几乎不动 |
 | 文字行带 | `layoutcheck` | 行距被压、行数不对（压字） |
+| 逐行文本 diff | `check_text --ocr` 的 D 项 | 数字/年份写错（`2024` vs `2026`），OCR 只能当提示、需人工过一眼 |
 | 元素计数 | `diffmap --count` | 图标少画/多画（第 8 项的自动化代理） |
 | 四边裁切 | `layoutcheck` | 内容贴边被裁 |
 

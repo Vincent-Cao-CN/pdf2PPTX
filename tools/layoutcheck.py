@@ -120,14 +120,38 @@ def main():
     # B. 文字行带
     bs, br = text_bands(ms), text_bands(mr)
     print(f"  B. 文字行带：源 {len(bs)} 行 / 重建 {len(br)} 行")
-    if len(bs) == len(br) and len(bs) > 1:
-        d = [round(b[2] - a[2], 1) for a, b in zip(bs, br)]
-        sp_s = round(np.mean(np.diff([b[2] for b in bs])), 1)
-        sp_r = round(np.mean(np.diff([b[2] for b in br])), 1)
-        print(f"                 行中心偏差 {d}")
+    if len(bs) > 1 and len(br) > 1:
+        # 按最近邻配对，避免「行带合并不一致」导致按序号错配
+        cs = [b[2] for b in bs]; cr = [b[2] for b in br]
+        pairs = [(c, min(cr, key=lambda v: abs(v - c))) for c in cs]
+        d = [round(b - a, 1) for a, b in pairs]
+        worst = max(d, key=abs)
+        unmatched = len([1 for c in cs if min(abs(v - c) for v in cr) > 12])
+        sp_s = round(float(np.mean(np.diff(cs))), 1)
+        sp_r = round(float(np.mean(np.diff(cr))), 1)
+        print(f"                 行中心偏差 {d}（最大 {worst}px，未配对 {unmatched} 行）")
         print(f"                 平均行距 源 {sp_s}px / 重建 {sp_r}px（比 {sp_r/sp_s if sp_s else 0:.2f}）")
-    elif len(bs) != len(br):
-        print("                 行数不一致 → 检查是否漏行/多行/行距被压")
+        print(f"                 → {'OK' if abs(worst) <= 8 and unmatched == 0 else '超差：行带整体偏移或漏行'}")
+    else:
+        print("                 行数不足，无法比较")
+
+    # D. 页面外框（源图四边最外 2px 若是统一浅色线，说明有一圈描边）
+    def frame(a, band=2):
+        out = {}
+        for name, strip in (("上", a[:band]), ("下", a[-band:]), ("左", a[:, :band]), ("右", a[:, -band:])):
+            v = strip.reshape(-1, 3).astype(float)
+            m, sd = v.mean(axis=0), v.std(axis=0).mean()
+            out[name] = (tuple(int(x) for x in m), round(float(sd), 1))
+        return out
+    fs, fr = frame(src), frame(ren)
+    print(f"  D. 页面外框  源 {fs}")
+    print(f"               重建 {fr}")
+    has_frame = [k for k, (m, sd) in fs.items() if sd < 8 and min(m) < 250]
+    lost = [k for k in has_frame if min(fr[k][0]) >= 253]
+    if has_frame:
+        print(f"                 源图有边缘线：{has_frame} → 重建丢失：{lost if lost else '无'}")
+    else:
+        print("                 源图无边缘线")
 
     # C. 四边裁切
     bg = np.median(np.concatenate([src[3:-3, 3], src[3:-3, -4], src[3], src[-4]]), axis=0)
