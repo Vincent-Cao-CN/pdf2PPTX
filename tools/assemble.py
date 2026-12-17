@@ -68,7 +68,17 @@ def main():
         "text_shapes": texts,
         "size_kb": out.stat().st_size // 1024,
         "quality": qa_summary(workdir),
+        "stale_modules": stale_modules(workdir, out),
     }, ensure_ascii=False, indent=1))
+
+
+def stale_modules(workdir, out):
+    """列出比成品更新的页面模块——存在即说明改完没重新合并。"""
+    if not out.exists():
+        return []
+    t = out.stat().st_mtime
+    return sorted(p.stem for p in (workdir / "pages").glob("[ps][0-9][0-9][0-9].py")
+                  if p.stat().st_mtime > t)
 
 
 def normalize_fonts(pptx_path, font=CJK_FONT):
