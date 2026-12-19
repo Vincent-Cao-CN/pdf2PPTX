@@ -247,6 +247,26 @@ python3 tools/init_from_url.py --url https://example.com/article --workdir W --o
 
 判据：先看它报告的「保留 N 张 / 跳过 M 张」——N 与你在页面里看到的幻灯片数一致，就可以往下走。
 
+## 0.4d 版式原型库（2026-12 增补）
+
+从已完成的 44 页归纳出 12 个常见版式，放在 `templates/layouts.json`：
+
+```
+cover / section_divider / toc_2x2 / bullets_with_chart / three_column_cards /
+table_5col / funnel_pyramid / process_band / gantt_swimlane / donut_ring /
+kpi_cards / timeline
+```
+
+每个原型给了：`use_when` / `avoid_when` / 分区 y 区间 / 列宽 x 区间 / 字号档位 / 图元 / **已知的坑**。
+
+```bash
+python3 tools/layouts.py --list
+python3 tools/layouts.py --show three_column_cards
+```
+
+作用：worker 每页少一轮"版式怎么排"的试错；同一版式的多页抽成一个 `draw()` 复用，
+避免两份实现漂移（实测 s005/s006 是同版式，复用后直接省掉一页的工作量）。
+
 ## 0.5 单页验收：12 项检查（2026-12 增补）
 
 像素指标只能抓「对齐/漏画/偏色」，抓不到「形状语义、图标语义、数量、字重」。

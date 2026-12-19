@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "note": "版式原型库：从已完成的 44 页（35 页文章模板 + 9 页 Deloitte 截图）归纳出的常见版式。坐标一律是画布比例 0–1，字号是 pt。worker 开工先按 use_when 选中一个原型，拿它的分区/列宽/字号档位做起点，再按源图实测微调——不要从零发明版式。",
+  "canvas": {
+    "margins": { "x": [0.02, 0.05], "y": [0.04, 0.07] },
+    "header": { "band": [0.0, 0.1], "divider_y": [0.095, 0.105] },
+    "footer": { "band": [0.93, 1.0] }
+  },
+  "archetypes": [
+    {
+      "id": "cover",
+      "name": "封面",
+      "use_when": "第一页；左侧标题块 + 右侧满幅照片/插画",
+      "avoid_when": "内容页（信息密度低，浪费版面）",
+      "zones": { "title": [0.06, 0.12], "body": [0.12, 0.9] },
+      "columns": [{ "x": [0.03, 0.55] }, { "x": [0.55, 1.0] }],
+      "size_tiers": { "main_title": [40, 60], "subtitle": [18, 26], "meta": [10, 14] },
+      "primitives": ["rect", "text", "picture"],
+      "pitfalls": ["照片要贴满右半幅并用 bleed=0.002", "主标题常为两段不同字号/颜色", "不要复刻水印"],
+      "example": "s001（35 页模板封面）"
+    },
+    {
+      "id": "section_divider",
+      "name": "章节页",
+      "use_when": "PART ONE / 01 这类过渡页",
+      "avoid_when": "需要承载数据时",
+      "zones": { "title": [0.3, 0.5], "body": [0.5, 0.9] },
+      "columns": "full",
+      "size_tiers": { "part_label": [90, 150], "chapter_no": [60, 90], "title": [16, 22] },
+      "primitives": ["rect", "text", "line"],
+      "pitfalls": ["大号数字常用细体（Arial Narrow），不要加粗", "顶部色条要贴边"],
+      "example": "s003（PART ONE 01）"
+    },
+    {
+      "id": "toc_2x2",
+      "name": "目录 2×2",
+      "use_when": "四节以内的目录/要点总览",
+      "avoid_when": "超过 6 项（改用 3×2 或列表）",
+      "zones": { "header": [0.0, 0.12], "body": [0.12, 0.88] },
+      "columns": [{ "x": [0.05, 0.48] }, { "x": [0.5, 0.93] }],
+      "rows": 2,
+      "size_tiers": { "section_title": [24, 32], "item_no": [14, 18], "item_title": [14, 18], "item_desc": [9, 11] },
+      "primitives": ["rect", "text", "line"],
+      "pitfalls": ["序号与中文标题之间要留 1 个字宽", "下划线长度按标题宽度实测"],
+      "example": "s002（目录）"
+    },
+    {
+      "id": "bullets_with_chart",
+      "name": "左文右图",
+      "use_when": "左侧项目符号列表 + 右侧图表/插画",
+      "avoid_when": "图表需要占满页宽时",
+      "zones": { "header": [0.0, 0.12], "body": [0.12, 0.92] },
+      "columns": [{ "x": [0.05, 0.48] }, { "x": [0.5, 0.95] }],
+      "size_tiers": { "title": [22, 30], "bullet": [10, 13], "chart_label": [6, 9] },
+      "line_pitch": [1.35, 1.6],
+      "primitives": ["text", "freeform", "line"],
+      "pitfalls": ["项目符号行距至少 1.35 倍，否则压字", "阶梯图先确认是阶梯还是斜坡（逐列看有无平台段）"],
+      "example": "s020（支持绩优组织的六个特点）"
+    },
+    {
+      "id": "three_column_cards",
+      "name": "三栏卡片",
+      "use_when": "三个并列的概念/价值/阶段，每栏有图标+标题+清单",
+      "avoid_when": "四项以上，或某栏内容明显多于其他栏",
+      "zones": { "header": [0.0, 0.12], "body": [0.12, 0.9] },
+      "columns": [{ "x": [0.04, 0.34] }, { "x": [0.35, 0.65] }, { "x": [0.66, 0.96] }],
+      "size_tiers": { "title": [20, 28], "card_title": [12, 16], "card_body": [9, 11], "check_item": [8, 10] },
+      "primitives": ["round", "text", "ellipse", "picture"],
+      "pitfalls": ["圆形图标区整块抠透明 PNG，不要用预设形状拼", "勾选行要与卡片左内边距对齐", "三栏底边必须等高"],
+      "example": "s004（AI 场景清单）"
+    },
+    {
+      "id": "table_5col",
+      "name": "五列表格页",
+      "use_when": "结构化明细（场景/描述/优先级/价值）",
+      "avoid_when": "单元格文字超过 3 行（改用卡片）",
+      "zones": { "header": [0.0, 0.1], "banner": [0.1, 0.22], "table": [0.22, 0.9] },
+      "columns": [{ "x": [0.02, 0.11] }, { "x": [0.11, 0.44] }, { "x": [0.44, 0.56] }, { "x": [0.56, 0.96] }],
+      "size_tiers": { "title": [22, 28], "header_row": [10, 12], "cell": [9, 11] },
+      "primitives": ["line", "text", "rect"],
+      "pitfalls": ["横线要逐条实测 y，别等分", "表头行常只有上下两条线（无竖线）", "单元格文字用 anchor=middle 居中"],
+      "example": "s001（案例分享表格）"
+    },
+    {
+      "id": "funnel_pyramid",
+      "name": "漏斗 / 金字塔",
+      "use_when": "层级/转化/递进关系",
+      "avoid_when": "并列关系（会误导为层级）",
+      "zones": { "header": [0.0, 0.12], "body": [0.12, 0.9] },
+      "columns": "full",
+      "size_tiers": { "title": [22, 30], "layer_label": [10, 14], "layer_note": [8, 10] },
+      "primitives": ["freeform", "text", "line"],
+      "pitfalls": ["梯形/多边形必须用 edgescan 测边，不要用 rect", "层间缝隙要一致（2–4px）"],
+      "example": "s020 左 / s034 漏斗"
+    },
+    {
+      "id": "process_band",
+      "name": "流程带 / 箭头链",
+      "use_when": "线性步骤、阶段推进",
+      "avoid_when": "有回环/分支的流程",
+      "zones": { "header": [0.0, 0.12], "band": [0.25, 0.45], "body": [0.45, 0.9] },
+      "columns": "equal_n",
+      "size_tiers": { "step_title": [11, 15], "step_note": [8, 10] },
+      "primitives": ["chevron", "arrow", "text", "freeform"],
+      "pitfalls": ["chevron 的缺口深度要与源图一致（用 adjust）", "编号圆徽锚在色块上沿，不要骑在页面分界线上"],
+      "example": "s002（6 阶段 17 步）/ s005 顶部 chevron"
+    },
+    {
+      "id": "gantt_swimlane",
+      "name": "甘特 / 泳道",
+      "use_when": "时间排期、多任务并行",
+      "avoid_when": "任务少于 5 条（用流程带）",
+      "zones": { "header": [0.0, 0.1], "axis": [0.1, 0.18], "grid": [0.18, 0.9] },
+      "columns": [{ "x": [0.02, 0.28] }, { "x": [0.28, 0.96] }],
+      "size_tiers": { "title": [20, 26], "axis_label": [7, 9], "task_label": [8, 10] },
+      "primitives": ["line", "rect", "text"],
+      "pitfalls": ["竖线分「年度实线/季度虚线」两种", "任务条高度固定、间距一致", "左侧泳道色条宽度统一"],
+      "example": "s008（实施路径甘特）"
+    },
+    {
+      "id": "donut_ring",
+      "name": "环形 / 饼图",
+      "use_when": "占比、成熟度、评分",
+      "avoid_when": "超过 7 个分片（改条形图）",
+      "zones": { "header": [0.0, 0.12], "chart": [0.15, 0.85] },
+      "columns": "full",
+      "size_tiers": { "title": [22, 28], "slice_label": [8, 11], "center_value": [20, 36] },
+      "primitives": ["pie", "arc", "donut", "freeform", "text"],
+      "pitfalls": ["细环用 arc + 粗描边（blockArc 最薄只能到半径一半）", "分片若是扭曲楔形，用实测轮廓 freeform，不要硬套 pie"],
+      "example": "s003（现状诊断环图）"
+    },
+    {
+      "id": "kpi_cards",
+      "name": "KPI 数字卡",
+      "use_when": "一组关键指标（3–6 个数字）",
+      "avoid_when": "指标之间有强因果/流程关系",
+      "zones": { "header": [0.0, 0.12], "cards": [0.15, 0.6], "note": [0.6, 0.9] },
+      "columns": "equal_n",
+      "size_tiers": { "big_number": [36, 60], "unit": [12, 16], "label": [9, 12] },
+      "primitives": ["round", "text", "ellipse"],
+      "pitfalls": ["数字与单位分两个 run（字号差 3–4 倍）", "卡片投影多数不存在，实测纯白就别加"],
+      "example": "s004 卡片顶部 / s009 左侧"
+    },
+    {
+      "id": "timeline",
+      "name": "时间轴",
+      "use_when": "年度/阶段演进（4–8 个节点）",
+      "avoid_when": "节点超过 8 个（改表格）",
+      "zones": { "header": [0.0, 0.12], "axis": [0.45, 0.55], "body": [0.5, 0.9] },
+      "columns": "equal_n",
+      "size_tiers": { "title": [22, 28], "year": [12, 16], "item": [9, 11] },
+      "primitives": ["line", "ellipse", "text"],
+      "pitfalls": ["轴线粗细 1–1.5pt，节点圆直径一致", "上下交错时文字框不要压到轴线"],
+      "example": "s035（时间轴）/ s021"
+    }
+  ]
+}

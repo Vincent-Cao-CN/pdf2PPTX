@@ -139,6 +139,7 @@ tools/
   assemble.py            # 合并 + 字体规范化 + 质量汇总
   crop.py                # 局部裁切对照图
 templates/page.py     # 单页模块模板
+templates/layouts.json # 12 个版式原型（分区/列宽/字号档位/已知坑）
 ```
 
 ## 成本控制（实测，按收益排序）
