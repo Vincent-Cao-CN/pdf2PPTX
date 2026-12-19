@@ -99,7 +99,14 @@ def text(prs, slide, box, content, size=18, bold=False, color="#000000",
 
 
 def shape(prs, slide, box, kind="rect", fill=None, line=None, line_w=1.0,
-          radius=None, rot=0, dash=None, alpha=None, adjust=None):
+          radius=None, rot=0, dash=None, alpha=None, adjust=None, bleed=0.0):
+    """bleed：外扩比例（占画布宽/高的比例），用于抵消渲染取整造成的 1–2px 白缝。
+
+    背景/大色块建议 bleed=0.002（约 0.2%）；细线、文字不要用。
+    """
+    if bleed:
+        x, y, w, h = box
+        box = (x - bleed, y - bleed, w + 2 * bleed, h + 2 * bleed)
     x, y, w, h = _box(prs, box)
     sp = slide.shapes.add_shape(SHAPES[kind], x, y, w, h)
     sp.shadow.inherit = False

@@ -119,6 +119,8 @@ python3 tools/edgescan.py --workdir W --page 27 --color "#F0F7EE" --seed 1000,30
 | 都是直线但有斜边 | 梯形/平行四边形 | `_poly` 四点 |
 | 存在折线/弧边（rms > 3px） | 多边形或弧 | `_poly`（`--emit-poly` 直接给点列） |
 
+渲染缝隙：色块/背景用 `k.shape(..., bleed=0.002)` 外扩 0.2%，消除 PowerPoint 取整造成的 1–2px 白缝。
+
 判读要点：
 - **rms < 3px 才算直线**；斜率 ≠ 0 说明是斜边（不是误差）
 - 边界被别的内容压住时，会出现 rms 很大但斜率稳定的情况（如 s027 左缘 rms 81）——

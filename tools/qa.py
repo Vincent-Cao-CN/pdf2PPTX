@@ -304,16 +304,27 @@ def main():
     }
     qa_path = workdir / "qa" / f"p{args.page:03d}.json"
     prev_rounds = 0
+    prev_metrics = None
     if qa_path.exists():
         try:
-            prev_rounds = int(json.loads(qa_path.read_text()).get("rounds", 0))
+            prev = json.loads(qa_path.read_text())
+            prev_rounds = int(prev.get("rounds", 0))
+            prev_metrics = (prev.get("mean_blur"), prev.get("ink", {}).get("recall"))
         except Exception:
-            prev_rounds = 0
+            prev_rounds, prev_metrics = 0, None
     result["rounds"] = prev_rounds + 1
     qa_path.parent.mkdir(exist_ok=True)
     qa_path.write_text(json.dumps(result, ensure_ascii=False, indent=1))
     if result["rounds"] > 3:
         print(f"!! BUDGET_EXCEEDED page {args.page} rounds={result['rounds']} (>3)")
+
+    # 无显著提升就停：避免为了 0.1 分反复重生（实测有页跑到 38 轮）
+    if prev_metrics and prev_metrics[0] is not None and prev_metrics[1] is not None:
+        db = prev_metrics[0] - mean_blur
+        dr = ink["recall"] - prev_metrics[1]
+        if db < 0.3 and dr < 1.0:
+            print(f"!! NO_SIGNIFICANT_GAIN 本轮 mean_blur {db:+.2f} / recall {dr:+.1f}% "
+                  f"（阈值：blur≥0.3 或 recall≥1%）→ 建议停止，别再迭代")
 
     print(f"P{args.page:03d} rounds={result['rounds']} score={score} mean={mean_abs:.2f} "
           f"mean_blur={mean_blur:.2f} pct>{args.threshold}={pct_over:.2f}% "
