@@ -56,6 +56,10 @@ def main():
     prs.save(str(out))
 
     normalize_fonts(out)
+    ooxml_errors = validate_ooxml(out)
+    if ooxml_errors:
+        print("\n".join(ooxml_errors[:20]), file=sys.stderr)
+        raise SystemExit(f"OOXML 校验失败：{len(ooxml_errors)} 处（PowerPoint 会提示修复）")
     check = Presentation(str(out))
     shapes = sum(len(s.shapes) for s in check.slides)
     texts = sum(1 for s in check.slides for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.strip())
@@ -67,6 +71,7 @@ def main():
         "shapes_total": shapes,
         "text_shapes": texts,
         "size_kb": out.stat().st_size // 1024,
+        "ooxml_errors": 0,
         "quality": qa_summary(workdir),
         "stale_modules": stale_modules(workdir, out),
     }, ensure_ascii=False, indent=1))
@@ -101,6 +106,41 @@ def normalize_fonts(pptx_path, font=CJK_FONT):
     src.close()
     os.replace(tmp, pptx_path)
     return changed
+
+
+def validate_ooxml(pptx_path):
+    """交付前结构校验：单例元素重复、spPr 子元素顺序、XML 能否解析。
+
+    PowerPoint 对这类问题零容忍（会弹「修复并移除内容」），LibreOffice 却照常渲染，
+    所以必须在合并后、交付前强制检查。
+    """
+    from lxml import etree
+
+    max1 = {"spPr", "rPr", "pPr", "txBody", "bodyPr", "solidFill", "effectLst"}
+    order = ["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill",
+             "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag",
+             "scene3d", "sp3d", "extLst"]
+    errs = []
+    with zipfile.ZipFile(pptx_path) as z:
+        for name in z.namelist():
+            if not name.endswith(".xml"):
+                continue
+            try:
+                root = etree.fromstring(z.read(name))
+            except Exception as e:
+                errs.append(f"{name}: XML 解析失败 {e}")
+                continue
+            for el in root.iter():
+                tag = etree.QName(el).localname
+                kids = [etree.QName(c).localname for c in el if isinstance(c.tag, str)]
+                dup = {k for k in kids if kids.count(k) > 1} & max1
+                if dup:
+                    errs.append(f"{name}: <{tag}> 重复子元素 {sorted(dup)}")
+                if tag == "spPr":
+                    idx = [order.index(k) for k in kids if k in order]
+                    if idx != sorted(idx):
+                        errs.append(f"{name}: spPr 子元素顺序错误 {kids}")
+    return errs
 
 
 def qa_summary(workdir):
