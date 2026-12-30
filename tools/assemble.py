@@ -139,8 +139,8 @@ def validate_ooxml(pptx_path):
                 errs.append(f"{name}: XML 解析失败 {e}")
                 continue
             for el in root.iter():
-                tag = etree.QName(el).localname
-                kids = [etree.QName(c).localname for c in el if isinstance(c.tag, str)]
+                tag = el.tag.split("}")[-1] if isinstance(el.tag, str) else ""
+                kids = [c.tag.split("}")[-1] for c in el if isinstance(c.tag, str)]
                 dup = {k for k, v in Counter(kids).items() if v > 1} & max1
                 if dup:
                     errs.append(f"{name}: <{tag}> 重复子元素 {sorted(dup)}")
