@@ -122,6 +122,7 @@ def validate_ooxml(pptx_path):
     所以必须在合并后、交付前强制检查。
     """
     from lxml import etree
+    from collections import Counter
 
     max1 = {"spPr", "rPr", "pPr", "txBody", "bodyPr", "solidFill", "effectLst"}
     order = ["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill",
@@ -140,7 +141,7 @@ def validate_ooxml(pptx_path):
             for el in root.iter():
                 tag = etree.QName(el).localname
                 kids = [etree.QName(c).localname for c in el if isinstance(c.tag, str)]
-                dup = {k for k in kids if kids.count(k) > 1} & max1
+                dup = {k for k, v in Counter(kids).items() if v > 1} & max1
                 if dup:
                     errs.append(f"{name}: <{tag}> 重复子元素 {sorted(dup)}")
                 if tag == "spPr":

@@ -172,6 +172,23 @@ python3 tools/edgescan.py --workdir W --page 27 --color "#F0F7EE" --seed 1000,30
 | **A 等弧长稠密折线**（默认） | 沿真实轮廓按弧长步长 **≤3–4px** 采样，仍用 `add_line_segments` | 任意自由形状（叶形、花瓣、飘带、手绘块） |
 | **B 贝塞尔 custGeom** | 按曲率分段（直线/弧），弧段拟 1–2 段 `cubicBezTo` | 大元素、需要后续在 PowerPoint 里手工微调 |
 | **C 参数形状** | 本质是圆角矩形旋转 → `round + rot + adjust`；本质是圆/胶囊 → 直接用预设 | 圆角卡片、胶囊、菱形（先验 IoU，见下） |
+| **D 模式 3 整体无损徽标切片**（复合图标首选） | 6x 超采样无损切片 + 亚像素圆周抗锯齿蒙版（`tools/extract_badge.py`） | 卡片业务徽标（底圆+白标、耳机/云朵/人像）、复杂非标小图标 |
+
+### 模式 3 整体无损徽标切片（2026-12-30 增补，复合小图标首选）
+
+**现象与根因**：对于卡片业务徽标（例如「绿底圆 + 白色耳机/云朵/人像」复合图标），强行代码矢量化抽稀在小尺寸（~20–30pt）和粗描边（2.5–4pt）下，极易产生突兀尖角与变形；而若从位图简单加色差阈值抠图，硬截断又会抹杀亚像素羽化，造成锯齿硬边（2026-12-30 MMG ITO 第 13 页教训）。
+
+**标准作业（tools/extract_badge.py）**：
+1. **结构与容器**：大背景、卡片矩形、大圆框、文字框走 PPT 原生可编辑图元（`round`、`oval`、`rect`）；
+2. **复合徽标/复杂小图标**：不再强行拆解抠图，而是把「底圆 + 内部图标」作为一个整体，以 6x 超采样（432 dpi）直接从 PDF 矢量流中无损切片，外圈施加数学圆抗锯齿透明蒙版：
+   ```bash
+   python3 tools/extract_badge.py --pdf SRC.pdf --page 13 --center 112.2,181.4 --radius 21.7 --out assets/card1_headset.png
+   # 代码调用：k.picture(prs, s, box, "assets/card1_headset.png")
+   ```
+3. **收益**：
+   - 彻底根除小弧形尖角、棱角与锯齿，线条与底圆过渡 100% 还原原版 PDF；
+   - 徽标外圈为纯透明通道，卡片外部换底色（如改深色卡片）时完美融入；
+   - 单页代码大幅瘦身（从数百行散乱坐标减少至一行清晰调用的 `k.picture`）。
 
 **A 档实测效果**（s064 重做后）：轮廓偏差 3.95 / 2.10 / 7.37px → **1.12 / 1.26 / 1.01px**，
 `max` 从 11.3 / 6.0 / 34.3px 降到 2.5 / 2.7 / 2.9px；`mean_blur` 5.76 → 5.50。
@@ -595,6 +612,7 @@ python3 $T/check_text.py --workdir W [--ocr]   # OCR 只对 ≥9pt 有意义
 python3 $T/typography.py --text "行内文字" --width-px 330 --dpi 154             # 行宽反推字号
 python3 $T/typography.py --lint W/pages/s005.py --workdir W [--strict]          # 字号/换行/全加粗体检
 python3 $T/crop.py --image IMG --box x0,y0,x1,y1 [--max-width 800]
+python3 $T/extract_badge.py --pdf SRC.pdf --page 5 --center x,y --radius r --out assets/badge.png   # 模式3: 整体无损徽标切片
 
 # —— 记录与收尾 ——
 python3 $T/record.py --workdir W --page 5 --status done --score 5.47 --rounds 3 --note "A档/或 B档:字形度量/或 C档:等长占位"

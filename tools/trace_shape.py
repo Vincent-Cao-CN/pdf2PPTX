@@ -37,7 +37,7 @@ def load_hires(workdir, page):
     state = json.loads((Path(workdir) / "STATE.json").read_text())
     for p in state["pages"]:
         if p["page"] == page:
-            path = Path(workdir) / p["hires"]
+            path = Path(workdir) / (p.get("hires") or p["src"])
             return np.asarray(Image.open(path).convert("RGB")).astype(int), path
     sys.exit(f"page {page} not in STATE.json")
 

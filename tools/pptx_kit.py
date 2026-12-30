@@ -25,6 +25,7 @@ SHAPES = {
     "rect": MSO_SHAPE.RECTANGLE,
     "round": MSO_SHAPE.ROUNDED_RECTANGLE,
     "ellipse": MSO_SHAPE.OVAL,
+    "oval": MSO_SHAPE.OVAL,
     "triangle": MSO_SHAPE.ISOSCELES_TRIANGLE,
     "rtriangle": MSO_SHAPE.RIGHT_TRIANGLE,
     "diamond": MSO_SHAPE.DIAMOND,
@@ -110,7 +111,7 @@ def _style_run(run, size, bold, color, font, cjk, italic=False, spc=None, highli
 
 def text(prs, slide, box, content, size=18, bold=False, color="#000000",
          align="left", anchor="top", font="Calibri", cjk="Microsoft YaHei",
-         spacing=1.0, margins=(0, 0, 0, 0), wrap=True, runs=None, vert=None):
+         spacing=1.0, margins=(0, 0, 0, 0), wrap=True, runs=None, vert=None, italic=False):
     """文本框。
 
     runs：一框多段样式。顶层每项是一段：dict=单 run 段落，(list/tuple)=多 run 段落，
@@ -148,7 +149,7 @@ def text(prs, slide, box, content, size=18, bold=False, color="#000000",
                        color=spec.get("color", color),
                        font=spec.get("font", font),
                        cjk=spec.get("cjk", cjk),
-                       italic=spec.get("italic", False),
+                       italic=spec.get("italic", italic),
                        spc=spec.get("spc"),
                        highlight=spec.get("highlight"))
     return tb
@@ -190,6 +191,39 @@ def shape(prs, slide, box, kind="rect", fill=None, line=None, line_w=1.0,
         sp.rotation = float(rot)
     if dash:
         _append_ln(sp, "a:prstDash", {"val": dash})
+    return sp
+
+
+def poly(prs, slide, points, fill=None, line=None, line_w=1.0, bleed=0.0, alpha=None):
+    """自由多边形（freeform）。points 为 0–1 比例坐标 [(x,y),...]，首尾自动闭合。
+
+    用于弧/异形轮廓：调用方负责等弧长采样（步长 ≤3–4px 等效），本函数只连线。
+    bleed：整体绕质心外扩比例（同 shape 的 bleed，消白缝）。
+    """
+    pts = list(points)
+    if bleed and pts:
+        cx = sum(p[0] for p in pts) / len(pts)
+        cy = sum(p[1] for p in pts) / len(pts)
+        pts = [(cx + (x - cx) * (1 + bleed), cy + (y - cy) * (1 + bleed))
+               for (x, y) in pts]
+    W, H = prs.slide_width, prs.slide_height
+    emu = [(int(round(x * W)), int(round(y * H))) for (x, y) in pts]
+    fb = slide.shapes.build_freeform(emu[0][0], emu[0][1], 1.0)
+    fb.add_line_segments(emu[1:], close=True)
+    sp = fb.convert_to_shape()
+    sp.shadow.inherit = False
+    if fill:
+        sp.fill.solid()
+        sp.fill.fore_color.rgb = rgb(fill)
+        if alpha is not None:
+            _set_fill_alpha(sp, alpha)
+    else:
+        sp.fill.background()
+    if line:
+        sp.line.color.rgb = rgb(line)
+        sp.line.width = Pt(line_w)
+    else:
+        sp.line.fill.background()
     return sp
 
 
