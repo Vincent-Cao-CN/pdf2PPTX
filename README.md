@@ -130,6 +130,8 @@ tools/
   pptx_kit.py            # 比例坐标绘图工具（shape/text/line/picture）
   qa.py                  # 渲染 + 数字比对（mean / mean_blur / ink / 轮次）
   diffmap.py             # 8×8 分块定位「缺失/多余/偏色」，不用看图
+  typography.py          # 行宽反推字号 + 排版体检（字号过小/预计换行/全加粗）
+  check_text.py          # 文字/模板一致性（重复元素、溢出、OCR 逐行）
   thumbs.py              # 生成缩略图墙（族分类 / 难度普查用）
   arcscan.py             # 页面级扫描：自动列出哪些色块是弧/圆角（派单前用）
   trace_shape.py         # 异形/弧形轮廓：等弧长重采样，输出可粘贴点列

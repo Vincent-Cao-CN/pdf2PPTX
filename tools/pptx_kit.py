@@ -65,9 +65,64 @@ def _box(prs, box):
     return int(x * W), int(y * H), int(w * W), int(h * H)
 
 
+def _paragraph_specs(content, runs):
+    """把 content / runs 统一成 [[run_dict, ...], ...]，每个内层列表是一段。"""
+    if runs is None:
+        return [[{"text": line}] for line in str(content).split("\n")]
+    paras = []
+    for item in runs:
+        if isinstance(item, (list, tuple)):
+            paras.append([r if isinstance(r, dict) else {"text": str(r)} for r in item])
+        elif isinstance(item, dict):
+            paras.append([item])
+        else:
+            paras.append([{"text": str(item)}])
+    return paras or [[{"text": ""}]]
+
+
+def _style_run(run, size, bold, color, font, cjk, italic=False, spc=None, highlight=None):
+    f = run.font
+    f.size = Pt(size)
+    f.bold = bool(bold)
+    if italic:
+        f.italic = True
+    f.color.rgb = rgb(color)
+    f.name = font
+    rpr = run._r.get_or_add_rPr()
+    if spc is not None:
+        rpr.set("spc", str(int(round(spc))))  # 1/100 pt
+    ea = rpr.find(qn("a:ea"))
+    if ea is None:
+        ea = rpr.makeelement(qn("a:ea"), {})
+        rpr.append(ea)
+    ea.set("typeface", cjk)
+    if highlight:
+        # a:highlight 必须排在填充之后、a:latin 之前（否则 PowerPoint 判 XML 非法）
+        hl = rpr.makeelement(qn("a:highlight"), {})
+        clr = rpr.makeelement(qn("a:srgbClr"), {"val": str(highlight).lstrip("#").upper()})
+        hl.append(clr)
+        latin = rpr.find(qn("a:latin"))
+        if latin is not None:
+            latin.addprevious(hl)
+        else:
+            rpr.insert(0, hl)
+
+
 def text(prs, slide, box, content, size=18, bold=False, color="#000000",
          align="left", anchor="top", font="Calibri", cjk="Microsoft YaHei",
-         spacing=1.0, margins=(0, 0, 0, 0), wrap=True):
+         spacing=1.0, margins=(0, 0, 0, 0), wrap=True, runs=None, vert=None):
+    """文本框。
+
+    runs：一框多段样式。顶层每项是一段：dict=单 run 段落，(list/tuple)=多 run 段落，
+          str=普通段落；run 字段 text/size/bold/color/font/cjk/italic/spc/highlight，
+          缺省继承函数参数。例：
+            k.text(prs, s, box, "", size=20, runs=[
+                [{"text": "2026", "color": "#1F7A3D"},
+                 {"text": "年度目标", "color": "#555555"}],
+                {"text": "第二行", "bold": True},
+            ])
+    vert：竖排中文传 "eaVert"（列从右往左排；框宽按一列字宽给）。
+    """
     x, y, w, h = _box(prs, box)
     tb = slide.shapes.add_textbox(x, y, w, h)
     tf = tb.text_frame
@@ -76,25 +131,26 @@ def text(prs, slide, box, content, size=18, bold=False, color="#000000",
     tf.margin_left, tf.margin_right, tf.margin_top, tf.margin_bottom = [
         int(m * EMU_PER_INCH) for m in margins]
     tf.vertical_anchor = ANCHOR[anchor]
-    for i, line in enumerate(str(content).split("\n")):
+    if vert:
+        tf._txBody.bodyPr.set("vert", vert)
+    for i, specs in enumerate(_paragraph_specs(content, runs)):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = ALIGN[align]
         p.line_spacing = spacing
         p.space_before = Pt(0)
         p.space_after = Pt(0)
-        run = p.add_run()
-        run.text = line
-        f = run.font
-        f.size = Pt(size)
-        f.bold = bold
-        f.color.rgb = rgb(color)
-        f.name = font
-        rpr = run._r.get_or_add_rPr()
-        ea = rpr.find(qn("a:ea"))
-        if ea is None:
-            ea = rpr.makeelement(qn("a:ea"), {})
-            rpr.append(ea)
-        ea.set("typeface", cjk)
+        for spec in specs:
+            run = p.add_run()
+            run.text = str(spec.get("text", ""))
+            _style_run(run,
+                       size=spec.get("size", size),
+                       bold=spec.get("bold", bold),
+                       color=spec.get("color", color),
+                       font=spec.get("font", font),
+                       cjk=spec.get("cjk", cjk),
+                       italic=spec.get("italic", False),
+                       spc=spec.get("spc"),
+                       highlight=spec.get("highlight"))
     return tb
 
 

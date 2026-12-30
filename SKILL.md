@@ -69,6 +69,22 @@ python3 tools/check_text.py --workdir W --ocr      # 加 C（tesseract chi_sim�
 若 band 取 `18,70`，每一页都会量到整页宽度，得出「全部页都偏宽 20%」的假阳性——
 2026-12 就因此误判过一次，差点去改 28 个本来正确的模块。默认值已改为 `18,64`。
 
+### 先算再画：字号反推与排版体检（`tools/typography.py`）
+
+像素指标要渲染后才拿得到；字号/加粗/换行错了会白跑一轮。这两件事在写模块时就能查：
+
+```bash
+# 反推字号：量到一行文字的像素宽度（hires 用 --dpi 154，src 用 --dpi 81）
+python3 tools/typography.py --text "提升学生正向幸福感的课堂领导力" --width-px 336 --dpi 154
+# 排版体检：动态执行模块，秒级、不渲染
+python3 tools/typography.py --lint W/pages/s012.py --workdir W [--strict]
+```
+
+- **原理**：汉字全角等宽，1 字宽 ≈ 1 em → `字号 ≈ 行宽 ÷ 全角字数`。半角按前进宽折算（空格/窄标点 0.28、数字 0.55、大写 0.62、其余 0.52）。
+- **精度**（实测 4 份中文矢量 PDF、2400+ 行）：中文为主的行中位误差 ~1%，95% 以上在 ±5% 内；中英混排 ±5–10%；**英文/数字为主 ±10% 以上，只作起点**。
+- **体检拦三类**：字号 `< 6pt`；一行文字所需宽度比文本框可容纳宽度 >5%（`wrap=True` 提示预计换行，`wrap=False` 提示会溢出）；文本框 ≥6 个时粗体占比 >85%（正文默认常规，只有标题/重点词加粗）。含 `runs=` 富文本与 `vert` 竖排。
+- 只提示不自动改模块；`--strict` 时有告警退出码 1。与 `check_text.py` 互补（后者查源图 vs 重建的重复元素/溢出/OCR）。
+
 配套工具 `tools/diffmap.py`（只输出数字，不产生大图）：
 
 ```bash
@@ -281,6 +297,7 @@ python3 tools/layouts.py --show three_column_cards
 | 元素清单 | 人 + 点数 | 6 个画成 5 个，指标几乎不动 |
 | 分隔线位置 | `layoutcheck --rules vertical` | 分栏竖线错位 30px，色差几乎不动 |
 | 文字行带 | `layoutcheck` | 行距被压、行数不对（压字） |
+| 字号/加粗/换行 | `typography.py --lint` | 字号 <6pt、正文整体过粗、文本框太窄导致掉行 |
 | 逐行文本 diff | `check_text --ocr` 的 D 项 | 数字/年份写错（`2024` vs `2026`），OCR 只能当提示、需人工过一眼 |
 | 元素计数 | `diffmap --count` | 图标少画/多画（第 8 项的自动化代理） |
 | 四边裁切 | `layoutcheck` | 内容贴边被裁 |
@@ -342,6 +359,9 @@ python3 tools/thumbs.py --workdir W --width 300      # 生成 thumbs300/sNNN.jpg
 | 描边盒比源图大 5px | 7pt 描边**骑跨路径**，盒要按半线宽内缩 | s026 单独 +0.38 |
 | 淡色楔形/渐隐块 | **禁平涂**，用 `a:gradFill` 或 6–15 段分层 | s051 recall 83.8→88.4 |
 | 标题比源窄 / 偏细 | 用 `rPr@spc`（单位 1/100pt）调字距；雅黑墨高 ≈0.86em，源 ≈1.0em | s031：spc ±150 收益为 0，**放大字号反而更差** |
+| 不知道字号 / 反复掉行 | 先 `typography.py --text … --width-px … --dpi 154` 反推字号，再 `--lint` 查换行与全加粗；**先定 bold/字号/行距，再调位置** | 中文为主的行中位误差 ~1%，省掉字号试错轮 |
+| 一行内多色/多字号/高亮 | `k.text(..., runs=[…])` 写在一个文本框（run 支持 `size/bold/color/font/spc/highlight`） | 仍是 1 个可编辑文本对象，改字不用对多块 |
+| 竖排标签 | `k.text(..., vert="eaVert")`，列从右往左，框宽按一列字宽给 | 不再逐字摆文本框 |
 | 表格行高不可控 | 不用 python-pptx table，细矩形+文本框拼 | 全册 11 张表格页均靠此 |
 | 整页一圈灰影 | 删形状的 `p:style`；**freeform 残留最顽固** | s076 precision 89.5→96.9 |
 | 中西文混排自动间距 | LibreOffice 关不掉，标题拆多个 run 分别定位 | s070 拆 6 块才对 |
@@ -499,6 +519,8 @@ python3 <skill>/tools/next_batch.py --workdir DIR
 python3 <skill>/tools/assemble.py --workdir DIR
 ```
 
+`assemble.py` 先写同目录临时文件 `.<名>.partial`，字体规范化与 OOXML 校验都通过后才原子替换正式文件；
+失败时旧成品保持不动，不会留下半成品 pptx。
 校验：页数 == `STATE.json.page_count`、可重新打开、文件大小合理、对象可编辑（文本+形状计数）。
 最后把输出路径与 qa 汇总表交给用户；**收尾会话不逐页看图**。
 
@@ -517,6 +539,9 @@ python3 <skill>/tools/assemble.py --workdir DIR
 之后所有对比都用这个框；确认过一次就不要再整页看图。
 
 字体：中文 `Microsoft YaHei`（微软雅黑），英文 `Calibri`。
+
+**调整顺序（固定）**：先定 `bold` / 字号 / 行距 → 再调 `x/y/w/h` 与对齐。
+字重、字号、行距一变，字宽与换行就变，先调位置等于白调；每改完样式跑一次 `typography.py --lint`。
 
 **字形两条硬知识（2026-12 实测，反复踩）**：
 1. **雅黑墨高 ≈0.86em，源字体 ≈1.0em**。同字号下雅黑看起来偏小偏窄，但**不要用放大字号补宽度**
@@ -567,6 +592,8 @@ python3 $T/curvecheck.py --workdir W --page 5 --color "#RRGGBB" --seed x,y [--bo
 python3 $T/zoom.py --page 5 --box x0,y0,x1,y1 --zoom 3
 python3 $T/layoutcheck.py --page 5 --rules vertical
 python3 $T/check_text.py --workdir W [--ocr]   # OCR 只对 ≥9pt 有意义
+python3 $T/typography.py --text "行内文字" --width-px 330 --dpi 154             # 行宽反推字号
+python3 $T/typography.py --lint W/pages/s005.py --workdir W [--strict]          # 字号/换行/全加粗体检
 python3 $T/crop.py --image IMG --box x0,y0,x1,y1 [--max-width 800]
 
 # —— 记录与收尾 ——

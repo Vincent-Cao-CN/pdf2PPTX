@@ -45,16 +45,29 @@ def build(prs):
             line="#3B82F6", line_w=1, radius=0.15, dash="dash", rot=0)
     k.text(prs, s, (x, y, w, h), "文字\n可多行", size=14, bold=False,
            color="#FFFFFF", align="left", anchor="top", spacing=1.0)
+    # 一框多段样式：顶层每项一段；[run, run] = 同段多 run；run 字段 text/size/bold/color/font/spc/highlight
+    k.text(prs, s, (x, y, w, h), "", size=20, runs=[
+        [{"text": "2026", "color": "#1F7A3D", "bold": True}, {"text": " 年度目标"}],
+        {"text": "第二行：高亮", "highlight": "#FFF2A8"},
+    ])
+    # 竖排中文（列从右往左；框宽按一列字宽给）
+    k.text(prs, s, (x, y, w, h), "竖排标签", size=14, vert="eaVert")
     k.line(prs, s, (x1, y1), (x2, y2), color="#111111", width=1, arrow=True)
     return s
 ```
 
 `kind`：`rect round ellipse triangle rtriangle diamond pentagon hexagon chevron arrow cyl star plus`
 
+同一行多色/多字号/部分加粗/高亮优先用 `runs=` 写在**一个**文本框里（仍是一个可编辑文本对象）；
+若实测中西文混排自动间距仍导致位置偏，再拆多个文本框分别定位。竖排标签用 `vert="eaVert"`，不要逐字摆。
+
 **字号换算**（别算错，错一次要返工一轮）：
 - `src/slides/s<NNN>.png` 1080px 宽 ↔ 13.333in → ≈81dpi → **1px ≈ 0.889pt**
 - `src/hires/s<NNN>.png` 2053px 宽 ↔ 13.333in → ≈154dpi → **1px ≈ 0.4675pt**（不是 300dpi）
 - 渲染图 `render/p<NNN>.png` 2001px 宽 → **1px ≈ 0.4796pt**
+- **先算再画（CJK 行宽法）**：汉字 1 个字宽 ≈ 1 em，`字号 ≈ 行宽 ÷ 全角字数`。
+  量到一行文字的像素宽度后跑 `typography.py --text "行内文字" --width-px <宽> --dpi 154`（中文为主的行实测中位误差约 1%；
+  英文/数字为主只作起点）。写入模块后再跑 `typography.py --lint W/pages/sNNN.py`（秒级、不渲染）。
 
 ## 工具（都只输出数字，不产生大图）
 
@@ -73,6 +86,10 @@ python3 <SKILL>/tools/trace_shape.py --workdir W --page <NNN> --color "#RRGGBB" 
 python3 <SKILL>/tools/curvecheck.py --workdir W --page <NNN> --color "#RRGGBB" --seed x,y [--box ..]
 # 文字/模板一致性：页眉是否与源图同宽、文字是否溢出文本框
 python3 <SKILL>/tools/check_text.py --workdir W
+# 排版体检（秒级不渲染）：字号 <6pt、预计换行/溢出、正文全加粗；--strict 有告警退出码 1
+python3 <SKILL>/tools/typography.py --lint W/pages/<NNN>.py --workdir W
+# 汉字行宽法反推字号：量到一行文字的像素宽度后先算再画
+python3 <SKILL>/tools/typography.py --text "行内文字" --width-px 330 --dpi 154
 ```
 
 `diffmap` 判读：
@@ -146,8 +163,8 @@ python3 <SKILL>/tools/layouts.py --match "表格"     # 关键词检索
 
 1. **字重默认是常规（Regular），不是粗体。** 误用 bold 会让墨量翻倍、结构误差从 6 涨到 10。
    例外：若整页 `ink_ratio` 只到 0.84 且字形确实比源图细，可为该页统一加粗并在注释说明（实测 0.84→0.94）。
-2. **标题常是「双色 + 双字号」两段**（如绿 38pt + 灰 28pt），要拆两个 run 分别设色/字号/基线。
-   中西文混排的自动间距 LibreOffice 关不掉，标题要拆成多个 run 分别定位（实测拆 6 块才对）。
+2. **标题常是「双色 + 双字号」两段**（如绿 38pt + 灰 28pt），优先用 `runs=` 在一个文本框内分段设色/字号/字距。
+   中西文混排的自动间距 LibreOffice 关不掉：若实测 `runs=` 仍导致位置偏，再拆多个文本框分别定位（历史实测拆 6 块才对）。
 3. **不要臆造渐变。** 先逐行/逐列取中值色，`dmax≈0` 就是平涂；造渐变只会把 `mean_blur` 推高。
    真有渐变的用 6–15 段实测色分层近似。**反向陷阱**：淡色楔形/渐隐块**不能平涂**——平涂会让 ink 掩码
    把整片判成"全有墨"或"全无墨"，要用 `a:gradFill` 或分层（实测 recall 83.8→88.4）。
@@ -201,6 +218,8 @@ python3 <SKILL>/tools/layouts.py --match "表格"     # 关键词检索
     `--seed` 要落在**纯色区域**（落在白字或黄色字母上会抠到字缝）。
     形状被文字/相邻元素压住时用 `--close 4~8` 弥合裂缝，**不要拿另一个"看起来一样"的形状做仿射映射**
     （实测映射后 IoU 只有 0.687，更糟）。
+29. **先定样式，再回校位置**：`bold`、字号、行距会改变字宽、换行和视觉高度。
+    顺序固定为 先定 bold / 字号 / 行距 → 再调 x/y/w/h 与对齐；否则刚校准的框会再次漂移、白费一轮。
 
 ## 单页完成检查单（13 项，逐项打勾再汇报）
 
@@ -213,7 +232,7 @@ python3 <SKILL>/tools/layouts.py --match "表格"     # 关键词检索
 | 3 | 墨量比 | `qa.py` → `ink_ratio` 在 **0.85–1.15**（差 0.01–0.02 且有成因可接受） | 字重错（该常规却加粗）、字号偏小/偏大 |
 | 4 | 越界 | `qa.py` → `oob=0` | 元素跑出画布（右侧列常见） |
 | 5 | 块级定位 | `diffmap --shift` → 无明显「内容需移动 ≥6px」 | 整块错位（不是漏画） |
-| 6 | 文字 | `check_text` → 无溢出、页眉同宽；`--ocr` 时再看 D 项（逐行相似度、数字不一致） | 掉行、压字、**数字/年份写错** |
+| 6 | 文字 | `typography.py --lint` → 无字号过小/预计换行/正文全加粗；`check_text` → 无溢出、页眉同宽；`--ocr` 时再看 D 项（逐行相似度、数字不一致） | 掉行、压字、**数字/年份写错** |
 | 7 | 大色块形状 | `edgescan --color ... --seed ...` → 判定与画法一致 | 矩形 vs 多边形（本项最容易被忽略） |
 | 8 | 元素清单 | 画前清单 vs 画后点数 | 6 个画成 5 个、图标画成空洞 |
 | 9 | 分隔线位置 | `layoutcheck --rules vertical` → 逐条偏差 ≤3px | 分栏竖线错位（肉眼明显、色差几乎不动） |

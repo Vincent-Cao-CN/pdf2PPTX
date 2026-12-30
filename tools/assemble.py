@@ -53,13 +53,20 @@ def main():
 
     out = Path(args.output).expanduser().resolve() if args.output else Path(state["output_pptx"])
     out.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(str(out))
-
-    normalize_fonts(out)
-    ooxml_errors = validate_ooxml(out)
-    if ooxml_errors:
-        print("\n".join(ooxml_errors[:20]), file=sys.stderr)
-        raise SystemExit(f"OOXML 校验失败：{len(ooxml_errors)} 处（PowerPoint 会提示修复）")
+    # 原子交付：先写临时文件，校验通过才替换正式文件；失败时旧成品保持不动
+    partial = out.with_name(f".{out.name}.partial")
+    try:
+        prs.save(str(partial))
+        normalize_fonts(partial)
+        ooxml_errors = validate_ooxml(partial)
+        if ooxml_errors:
+            print("\n".join(ooxml_errors[:20]), file=sys.stderr)
+            raise SystemExit(f"OOXML 校验失败：{len(ooxml_errors)} 处（PowerPoint 会提示修复）")
+        os.replace(partial, out)
+    finally:
+        for leftover in (partial, Path(str(partial) + ".tmp")):
+            if leftover.exists():
+                leftover.unlink()
     check = Presentation(str(out))
     shapes = sum(len(s.shapes) for s in check.slides)
     texts = sum(1 for s in check.slides for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.strip())
