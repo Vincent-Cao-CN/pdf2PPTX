@@ -83,6 +83,7 @@ python3 tools/typography.py --lint W/pages/s012.py --workdir W [--strict]
 - **原理**：汉字全角等宽，1 字宽 ≈ 1 em → `字号 ≈ 行宽 ÷ 全角字数`。半角按前进宽折算（空格/窄标点 0.28、数字 0.55、大写 0.62、其余 0.52）。
 - **精度**（实测 4 份中文矢量 PDF、2400+ 行）：中文为主的行中位误差 ~1%，95% 以上在 ±5% 内；中英混排 ±5–10%；**英文/数字为主 ±10% 以上，只作起点**。
 - **体检拦三类**：字号 `< 6pt`；一行文字所需宽度比文本框可容纳宽度 >5%（`wrap=True` 提示预计换行，`wrap=False` 提示会溢出）；文本框 ≥6 个时粗体占比 >85%（正文默认常规，只有标题/重点词加粗）。含 `runs=` 富文本与 `vert` 竖排。
+- **字号收敛铁律（单页最多 3 档）**：禁止因局部版面容器微小差异设置琐碎字号，全页强制收敛为【大标题、卡片正文、辅助说明】最多 3 档字号，同层级元素强制相同字号；文本框显式写入 `<a:noAutofit/>`，严禁使用自动缩放。
 - 只提示不自动改模块；`--strict` 时有告警退出码 1。与 `check_text.py` 互补（后者查源图 vs 重建的重复元素/溢出/OCR）。
 
 配套工具 `tools/diffmap.py`（只输出数字，不产生大图）：
@@ -173,6 +174,24 @@ python3 tools/edgescan.py --workdir W --page 27 --color "#F0F7EE" --seed 1000,30
 | **B 贝塞尔 custGeom** | 按曲率分段（直线/弧），弧段拟 1–2 段 `cubicBezTo` | 大元素、需要后续在 PowerPoint 里手工微调 |
 | **C 参数形状** | 本质是圆角矩形旋转 → `round + rot + adjust`；本质是圆/胶囊 → 直接用预设 | 圆角卡片、胶囊、菱形（先验 IoU，见下） |
 | **D 模式 3 整体无损徽标切片**（复合图标首选） | 6x 超采样无损切片 + 亚像素圆周抗锯齿蒙版（`tools/extract_badge.py`） | 卡片业务徽标（底圆+白标、耳机/云朵/人像）、复杂非标小图标 |
+| **E 原生矢量 SVG 嵌入**（独立图标首选） | 优先复用内置 229 标准库（`k.svg` + DrawingML `<svg:svgBlip>`） | 单色/双色独立小图标（方向、奖项、网络、音频、硬件、箭头等） |
+
+### 0.4f 内置 229 标准矢量图标库与 SVG 嵌入规范（2026-12-30 增补）
+
+对于无底色的独立业务小图标，优先使用技能内置的标准矢量库，避免重复切片与拟合：
+1. **资产路径**：`assets/icon-library/svg/`（229 个经过严谨验证的纯矢量 SVG，分类命名：`家族-主要功能-变体.svg`，完整检索指南见 `references/icon-library.md`）；
+2. **代码调用**：
+   ```python
+   k.svg(prs, s, box, "assets/icon-library/svg/hardware-cloud.svg")
+   ```
+3. **Office 原生真矢量机制**：
+   - 底层使用 Office 2016+ 标准 `<asvg:svgBlip>` 扩展挂载，自动生成透明 PNG 回退图；
+   - 彻底摆脱位图缩放模糊与直线拟合折角，在 PowerPoint 中无论放大到多少倍都是纯数学矢量；
+4. **包体合规自检**：
+   ```bash
+   python3 tools/check_pptx.py deck.pptx --require-text-fit --min-svg 1
+   ```
+   秒级扫描 OOXML 包结构，严禁在 SVG 内嵌入 `<image>` 伪装矢量，强制检查 `<a:noAutofit/>`。
 
 ### 模式 3 整体无损徽标切片（2026-12-30 增补，复合小图标首选）
 
@@ -632,6 +651,7 @@ python3 $T/typography.py --text "行内文字" --width-px 330 --dpi 154         
 python3 $T/typography.py --lint W/pages/s005.py --workdir W [--strict]          # 字号/换行/全加粗体检
 python3 $T/crop.py --image IMG --box x0,y0,x1,y1 [--max-width 800]
 python3 $T/extract_badge.py --pdf SRC.pdf --page 5 --center x,y --radius r --out assets/badge.png   # 模式3: 整体无损徽标切片
+python3 $T/check_pptx.py OUT.pptx --require-text-fit --min-svg 1                                     # 包体OOXML/SVG/文本框合规自检
 
 # —— 记录与收尾 ——
 python3 $T/record.py --workdir W --page 5 --status done --score 5.47 --rounds 3 --note "A档/或 B档:字形度量/或 C档:等长占位"

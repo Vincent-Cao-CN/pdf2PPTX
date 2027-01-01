@@ -141,6 +141,9 @@ tools/
   assemble.py            # 合并 + 字体规范化 + 质量汇总
   crop.py                # 局部裁切对照图
   extract_badge.py       # 模式 3 整体无损徽标/图标切片提取（6x 超采样 + 亚像素抗锯齿）
+  check_pptx.py          # 包体 OOXML 结构与矢量 SVG 真实性自动化检查
+assets/icon-library/     # 229 个标准化命名的通用透明矢量 SVG 资产库
+references/              # 图标库命名索引 (icon-library.md) 与规范
 templates/page.py     # 单页模块模板
 templates/layouts.json # 12 个版式原型（分区/列宽/字号档位/已知坑）
 ```

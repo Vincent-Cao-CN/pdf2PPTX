@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256.0" height="256.0" viewBox="1.75000 4.75000 58.50000 58.50000">
+ <title>箭尖正中靶心</title>
+ <g fill="none" stroke="#0869C7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M44.451,27.018 A22,22 0 1 1 37.982,20.549"/><path d="M39.244,31.958 A15,15 0 1 1 33.042,25.756"/><path d="M33.650,36.661 A8,8 0 1 1 28.339,31.350"/>
+  <path d="M31.657 33.343 L57 8"/>
+  <path d="M46 19L46 13L52 7L52 13L58 13L52 19Z" fill="#0869C7"/>
+ </g>
+ <path d="M26 39 L29.535 29.808 L35.192 35.465 Z" fill="#0869C7"/>
+</svg>

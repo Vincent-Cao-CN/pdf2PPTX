@@ -132,8 +132,17 @@ def text(prs, slide, box, content, size=18, bold=False, color="#000000",
     tf.margin_left, tf.margin_right, tf.margin_top, tf.margin_bottom = [
         int(m * EMU_PER_INCH) for m in margins]
     tf.vertical_anchor = ANCHOR[anchor]
+
+    body_pr = tf._txBody.bodyPr
+    if wrap:
+        body_pr.set("wrap", "square")
+    body_pr.set("horzOverflow", "clip")
+    body_pr.set("vertOverflow", "clip")
+    if body_pr.find(qn("a:noAutofit")) is None:
+        body_pr.append(body_pr.makeelement(qn("a:noAutofit"), {}))
+
     if vert:
-        tf._txBody.bodyPr.set("vert", vert)
+        body_pr.set("vert", vert)
     for i, specs in enumerate(_paragraph_specs(content, runs)):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = ALIGN[align]
@@ -251,6 +260,48 @@ def picture(prs, slide, box, path, crop=None):
         l, t, r, b = crop
         pic.crop_left, pic.crop_top = float(l), float(t)
         pic.crop_right, pic.crop_bottom = float(r), float(b)
+    return pic
+
+
+def svg(prs, slide, box, svg_path):
+    """嵌入 Office 2016+ 原生透明矢量 SVG（asvg:svgBlip 规范），附带透明回退图。"""
+    import io
+    from pathlib import Path
+    from PIL import Image
+    from pptx.opc.package import Part
+    from pptx.oxml import parse_xml
+
+    x, y, w, h = _box(prs, box)
+    png_buf = io.BytesIO()
+    Image.new("RGBA", (64, 64), (0, 0, 0, 0)).save(png_buf, format="PNG")
+    png_buf.seek(0)
+    pic = slide.shapes.add_picture(png_buf, x, y, w, h)
+
+    svg_blob = Path(svg_path).read_bytes()
+    pkg = prs.part.package
+    partname = pkg.next_partname("/ppt/media/image%d.svg")
+    svg_part = Part(
+        partname=partname,
+        content_type="image/svg+xml",
+        blob=svg_blob,
+        package=pkg
+    )
+    svg_rid = slide.part.relate_to(
+        svg_part, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+    )
+
+    blip = pic._element.find(f".//{qn('a:blip')}")
+    if blip is not None:
+        ext_xml = f'''
+        <a:extLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+          <a:ext uri="{{96DAC542-7CC2-4435-9C75-9610FA602F8E}}">
+            <asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main"
+                          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                          r:embed="{svg_rid}"/>
+          </a:ext>
+        </a:extLst>
+        '''
+        blip.append(parse_xml(ext_xml))
     return pic
 
 
